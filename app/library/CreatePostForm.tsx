@@ -5,7 +5,6 @@ import { useFormState } from "react-dom";
 import { useFormStatus } from "react-dom";
 import { CreatePost } from "./action";
 
-
 type PostOptimistic = {
   id: number;
   title: string;
@@ -26,12 +25,15 @@ export default function CreatePostForm({
 }: {
   onAddOptimistic: (post: PostOptimistic) => void;
 }) {
- const initialState: State = {
-  message: "",
-  errors: {},
-};
+  const initialState: State = {
+    message: "",
+    errors: {},
+  };
   // Wrap CreatePost so useActionState gets a function with (prevState, formData)
-  const action: (state: State, formData: FormData) => Promise<State> = async (prevState, formData) => {
+  const action: (state: State, formData: FormData) => Promise<State> = async (
+    prevState,
+    formData,
+  ) => {
     const title = String(formData.get("title") ?? "");
     const body = String(formData.get("body") ?? "");
 
@@ -46,8 +48,7 @@ export default function CreatePostForm({
     return await CreatePost(prevState, formData);
   };
 
-const [state, formAction] = useFormState(action, initialState);
-
+  const [state, formAction] = useFormState(action, initialState);
 
   const formRef = useRef<HTMLFormElement>(null);
   const [showToast, setShowToast] = useState(false);
