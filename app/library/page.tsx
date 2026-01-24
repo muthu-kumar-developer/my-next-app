@@ -1,6 +1,7 @@
 import ProjectList from "./ProjectList";
 import CreatePostForm from "./CreatePostForm";
 import { PrismaClient } from "@prisma/client";
+import AuthButton from "./AuthButton";
 
 const prisma = new PrismaClient();
 
@@ -17,7 +18,10 @@ export default async function Page() {
   return (
     <div className="max-w-4xl mx-auto p-4">
       {/* 1. Put the new form here */}
-  
+  <div className="flex justify-between items-center mb-10">
+        <h1 className="text-3xl font-bold">My Library</h1>
+        <AuthButton />
+      </div>
 
       <hr className="my-8" />
 

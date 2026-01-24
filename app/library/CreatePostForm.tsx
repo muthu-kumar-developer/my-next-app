@@ -1,53 +1,70 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useFormState } from "react-dom";
 import { useFormStatus } from "react-dom";
 import { CreatePost } from "./action";
+
+
+type PostOptimistic = {
+  id: number;
+  title: string;
+  body: string;
+  likes: any[];
+};
+
+export type State = {
+  message: string;
+  errors: {
+    title?: string;
+    body?: string;
+  };
+};
 
 export default function CreatePostForm({
   onAddOptimistic,
 }: {
-  onAddOptimistic: (post: any) => void;
+  onAddOptimistic: (post: PostOptimistic) => void;
 }) {
-  const initialState = {
-    message: "",
-    errors: {},
+ const initialState: State = {
+  message: "",
+  errors: {},
+};
+  // Wrap CreatePost so useActionState gets a function with (prevState, formData)
+  const action: (state: State, formData: FormData) => Promise<State> = async (prevState, formData) => {
+    const title = String(formData.get("title") ?? "");
+    const body = String(formData.get("body") ?? "");
+
+    // optimistic update
+    onAddOptimistic({
+      id: Math.random(),
+      title,
+      body,
+      likes: [],
+    });
+
+    return await CreatePost(prevState, formData);
   };
 
-  const [state, formAction] = useActionState(CreatePost, initialState);
+const [state, formAction] = useFormState(action, initialState);
+
+
   const formRef = useRef<HTMLFormElement>(null);
   const [showToast, setShowToast] = useState(false);
 
   useEffect(() => {
-    // 1. If Server says "Success" OR "Error", we want to show the toast
     if (state.message) {
       setShowToast(true);
-
-      // Auto-hide after 3 seconds
       const timer = setTimeout(() => setShowToast(false), 3000);
-
-      // If Success, clear the form!
       if (state.message === "Success") {
         formRef.current?.reset();
       }
-
       return () => clearTimeout(timer);
     }
-  }, [state]);
-
-  const handleSubmit = (formData: FormData) => {
-    onAddOptimistic({
-      id: Math.random(),
-      title: formData.get("title"),
-      body: formData.get("body"),
-      likes: [],
-    });
-    formAction(formData);
-  };
+  }, [state.message]);
 
   return (
     <div className="relative">
-      {/* 2. Dynamic Toast: Green for Success, Red for Error */}
       {showToast && (
         <div
           className={`fixed bottom-10 right-10 px-6 py-3 rounded-lg shadow-xl animate-bounce text-white ${
@@ -62,7 +79,7 @@ export default function CreatePostForm({
 
       <form
         ref={formRef}
-        action={handleSubmit}
+        action={formAction}
         className="flex flex-col gap-4 w-1/2 mb-10"
       >
         <div className="flex flex-col gap-1">
@@ -75,7 +92,7 @@ export default function CreatePostForm({
             id="title"
             className="border border-slate-300 rounded px-2 py-1"
           />
-          {state?.errors?.title && (
+          {state.errors.title && (
             <p className="text-red-500 text-sm">{state.errors.title}</p>
           )}
         </div>
@@ -89,7 +106,7 @@ export default function CreatePostForm({
             id="body"
             className="border border-slate-300 rounded px-2 py-1"
           />
-          {state?.errors?.body && (
+          {state.errors.body && (
             <p className="text-red-500 text-sm">{state.errors.body}</p>
           )}
         </div>

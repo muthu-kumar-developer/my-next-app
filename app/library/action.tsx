@@ -2,91 +2,141 @@
 
 import { revalidatePath } from "next/cache";
 import { PrismaClient } from "@prisma/client";
+import { auth } from "@/auth";
 
 const prisma = new PrismaClient();
 
-// --- 1. The Missing Function: CreatePost ---
-export async function CreatePost(prevState: any, formData: FormData) {
-  // Get the raw data from the form
-  const title = formData.get("title") as string;
-  const body = formData.get("body") as string;
+export type State = {
+  message: string;
+  errors: {
+    title?: string;
+    body?: string;
+  };
+};
 
-  // Simple Validation: Check if fields are empty
-  const errors: { title?: string; body?: string } = {};
-
-  if (!title || title.trim() === "") {
-    errors.title = "Title is required";
+// --- 1. CreatePost ---
+export async function CreatePost(
+  prevState: State,
+  formData: FormData
+): Promise<State> {
+  const session = await auth();
+  if (!session || !session.user) {
+    return {
+      message: "You must be logged in to create a post!",
+      errors: {},
+    };
   }
-  if (!body || body.trim() === "") {
-    errors.body = "Content is required";
-  }
 
-  // If there are errors, stop and return them to the form
+  const title = String(formData.get("title") ?? "");
+  const body = String(formData.get("body") ?? "");
+
+  const errors: State["errors"] = {};
+
+  if (!title.trim()) errors.title = "Title is required";
+  if (!body.trim()) errors.body = "Content is required";
+
   if (Object.keys(errors).length > 0) {
     return {
       message: "Validation failed",
-      errors: errors,
+      errors,
     };
   }
 
   try {
-    // throw new Error("Simulated Database Crash!");
-    // Save to the Database
     await prisma.post.create({
       data: {
         title,
         body,
+        author: {
+          connect: { email: session.user.email! },
+        },
       },
     });
 
-    // Refresh the page data so the server sends the new list
-    // (I fixed the typo here too!)
     revalidatePath("/library");
 
-    return { message: "Success", errors: {} };
-  } catch (e) {
-    console.error(e);
     return {
-      message: "Database Error: Failed to create post",
+      message: "Success",
+      errors: {},
+    };
+  } catch (err) {
+    console.error(err);
+    return {
+      message: "Database error: Failed to create post",
       errors: {},
     };
   }
 }
 
-// --- 2. The Existing Function: LikePost ---
+// --- 2. LikePost ---
 export async function LikePost(postId: number) {
-  console.log(`Saving to Postgres for post ${postId}...`);
+  const session = await auth();
+  if (!session || !session.user || !session.user.id) {
+    return { message: "You must be logged in to like posts!" };
+  }
+
+  const userId = session.user.id;
 
   const existingLike = await prisma.like.findUnique({
-    where: { postId: postId },
+    where: {
+      postId_userId: {
+        postId,
+        userId,
+      },
+    },
   });
 
   if (existingLike) {
     await prisma.like.delete({
-      where: { postId: postId },
+      where: {
+        postId_userId: {
+          postId,
+          userId,
+        },
+      },
     });
-    console.log("Removed like from DB");
   } else {
     await prisma.like.create({
       data: {
-        postId: postId,
+        postId,
+        userId,
       },
     });
-    console.log("Saved new like to DB");
   }
 
   revalidatePath("/library");
 }
 
+// --- 3. DeletePost ---
 export async function DeletePost(postId: number) {
+  const session = await auth();
+
+  if (!session || !session.user || !session.user.email) {
+    return { message: "Unauthorized" };
+  }
+
+  const post = await prisma.post.findUnique({
+    where: { id: postId },
+    include: { author: true },
+  });
+
+  if (!post) {
+    return { message: "Post not found" };
+  }
+
+  if (post.author?.email !== session.user.email) {
+    return { message: "⚠️ You can only delete your own posts!" };
+  }
+
   try {
     await prisma.post.delete({
       where: { id: postId },
     });
 
     revalidatePath("/library");
+
     return { message: "Deleted" };
   } catch (e) {
-    return { message: "Failed to delete" };
+    return { message: "Database Error" };
   }
 }

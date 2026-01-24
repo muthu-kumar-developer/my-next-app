@@ -3,21 +3,80 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "postgresql" // or sqlite
   url      = env("DATABASE_URL")
 }
 
-model Post {
-  id    Int    @id @default(autoincrement())
-  title String
-  body  String
-  likes Like?
+// 1. USER (Updated for NextAuth)
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  
+  // Your custom stuff
+  posts         Post[]
+  likes         Like[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
-model Like {
-  id     Int @id @default(autoincrement())
-  postId Int
-  userId Int
+// 2. ACCOUNT (This was missing! 🛑)
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+ 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+ 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+  @@id([provider, providerAccountId])
+}
 
-  @@unique([postId, userId])
+// 3. SESSION (This was also missing!)
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+ 
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// 4. POST (Your existing model)
+model Post {
+  id        Int      @id @default(autoincrement())
+  title     String
+  body      String
+  likes     Like[]
+  
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id])
+}
+
+// 5. LIKE (Your existing model)
+model Like {
+  id        Int      @id @default(autoincrement())
+  postId    Int
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  
+  @@unique([postId, userId]) 
 }
