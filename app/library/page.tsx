@@ -5,6 +5,8 @@ import AuthButton from "./AuthButton";
 
 const prisma = new PrismaClient();
 
+export const dynamic = 'force-dynamic';
+
 export default async function Page() {
   const posts = await prisma.post.findMany({
     include: { likes: true },
