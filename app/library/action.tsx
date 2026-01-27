@@ -1,10 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./prisma";
 import { auth } from "@/auth";
-
-const prisma = new PrismaClient();
 
 export type State = {
   message: string;

@@ -1,9 +1,7 @@
 import ProjectList from "./ProjectList";
 import CreatePostForm from "./CreatePostForm";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./prisma";
 import AuthButton from "./AuthButton";
-
-const prisma = new PrismaClient();
 
 export const dynamic = 'force-dynamic';
 
