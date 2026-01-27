@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { CreatePost } from "./action";
 
@@ -48,7 +48,7 @@ export default function CreatePostForm({
     return await CreatePost(prevState, formData);
   };
 
-  const [state, formAction] = useFormState(action, initialState);
+  const [state, formAction] = useActionState(action, initialState);
 
   const formRef = useRef<HTMLFormElement>(null);
   const [showToast, setShowToast] = useState(false);
